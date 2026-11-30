@@ -21,6 +21,12 @@ chmod +x scripts/build-app.sh
 open dist/Headroom.app
 ```
 
+## Release (signed + notarized download)
+```bash
+NOTARY_PROFILE=<profile> scripts/release.sh --publish
+```
+Builds a universal app (Apple silicon + Intel), signs it with a Developer ID, notarizes and staples it, and attaches the zip to a GitHub release. See the header of `scripts/release.sh` for the credentials it needs.
+
 ## CLI Probe (sanitized live check)
 ```bash
 dist/Headroom.app/Contents/MacOS/Headroom --probe
