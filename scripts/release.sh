@@ -12,7 +12,7 @@ export SIGN_IDENTITY="${SIGN_IDENTITY:-Developer ID Application}"
 UNIVERSAL=1 scripts/build-app.sh
 APP=dist/Headroom.app
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
-ZIP=dist/Headroom-$VERSION.zip
+ZIP=dist/Headroom.zip   # one stable name, so releases/latest/download/Headroom.zip always works
 
 if [ -n "${NOTARY_PROFILE:-}" ]; then
   AUTH=(--keychain-profile "$NOTARY_PROFILE")

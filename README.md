@@ -2,6 +2,10 @@
 
 A lightweight, native macOS menu bar app that monitors and **combines** AI usage limits across multiple authenticated accounts in one view—with **zero account swapping** and **zero T3 Code dependency**.
 
+## Download
+
+**[Download Headroom for Mac](https://github.com/Jreevo/headroom/releases/latest/download/Headroom.zip)** (signed and notarized, Apple silicon and Intel, macOS 14 or later). Unzip it, move Headroom.app to Applications, and open it. It reads the sign-ins of the tools below that are already on your Mac; macOS asks once before it can read each one.
+
 ## Supported Providers
 - **Claude** (multi-account via `CLAUDE_CONFIG_DIR` profiles like `~/.claude-work` and `~/.claude-personal`, polling each profile's macOS Keychain entry concurrently)
 - **Codex** (single or multi-account via `CODEX_HOME` and `codex app-server` JSON-RPC)
