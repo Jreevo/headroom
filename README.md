@@ -25,3 +25,7 @@ open dist/Headroom.app
 ```bash
 dist/Headroom.app/Contents/MacOS/Headroom --probe
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE). Made by [Vanta Omega](https://vantaomega.com).
