@@ -6,6 +6,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
     case codex
     case cursor
     case antigravity
+    case deepseek
 
     public var id: String { rawValue }
 
@@ -15,6 +16,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .codex: return "Codex"
         case .cursor: return "Cursor"
         case .antigravity: return "Antigravity"
+        case .deepseek: return "DeepSeek"
         }
     }
 
@@ -24,6 +26,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .codex: return "CX"
         case .cursor: return "CR"
         case .antigravity: return "AG"
+        case .deepseek: return "DS"
         }
     }
 
@@ -33,6 +36,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .codex: return "terminal"
         case .cursor: return "cursorarrow.rays"
         case .antigravity: return "atom"
+        case .deepseek: return "fish"
         }
     }
 
@@ -42,7 +46,13 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .codex: return Color(red: 0.16, green: 0.68, blue: 0.56)
         case .cursor: return Color(red: 0.38, green: 0.52, blue: 0.96)
         case .antigravity: return Color(red: 0.60, green: 0.44, blue: 0.92)
+        case .deepseek: return Color(red: 0.30, green: 0.42, blue: 0.996)
         }
+    }
+
+    /// Providers whose "headroom" is a prepaid cash balance rather than a percentage allotment.
+    public var isBalanceBased: Bool {
+        self == .deepseek
     }
 }
 
@@ -57,6 +67,9 @@ public struct AccountConfig: Codable, Identifiable, Equatable, Sendable {
     public var enabled: Bool
     /// Optional email or account hint discovered from local metadata.
     public var subtitle: String?
+    /// For balance-based providers (DeepSeek): the balance amount that counts as "full",
+    /// used to express the wallet as a meter percentage. Nil means show the dollar figure only.
+    public var balanceAnchor: Double?
 
     public init(
         id: String,
@@ -65,7 +78,8 @@ public struct AccountConfig: Codable, Identifiable, Equatable, Sendable {
         configPath: String? = nil,
         weight: Double = 1.0,
         enabled: Bool = true,
-        subtitle: String? = nil
+        subtitle: String? = nil,
+        balanceAnchor: Double? = nil
     ) {
         self.id = id
         self.provider = provider
@@ -74,6 +88,7 @@ public struct AccountConfig: Codable, Identifiable, Equatable, Sendable {
         self.weight = weight
         self.enabled = enabled
         self.subtitle = subtitle
+        self.balanceAnchor = balanceAnchor
     }
 }
 
@@ -147,6 +162,40 @@ public enum AccountStatus: Equatable, Sendable {
     }
 }
 
+/// Prepaid wallet state for balance-based providers (DeepSeek).
+public struct BalanceInfo: Equatable, Sendable {
+    public var amount: Double
+    /// ISO currency code as reported by the provider, e.g. "USD" or "CNY".
+    public var currency: String
+    public var granted: Double
+    public var toppedUp: Double
+    public var isAvailable: Bool
+
+    public init(amount: Double, currency: String, granted: Double = 0, toppedUp: Double = 0, isAvailable: Bool = true) {
+        self.amount = amount
+        self.currency = currency
+        self.granted = granted
+        self.toppedUp = toppedUp
+        self.isAvailable = isAvailable
+    }
+
+    public var formatted: String {
+        Self.format(amount, currency: currency)
+    }
+
+    public static func symbol(for currency: String) -> String {
+        switch currency.uppercased() {
+        case "CNY", "RMB": return "¥"
+        case "EUR": return "€"
+        default: return "$"
+        }
+    }
+
+    public static func format(_ amount: Double, currency: String) -> String {
+        String(format: "%@%.2f", symbol(for: currency), amount)
+    }
+}
+
 public struct AccountSnapshot: Identifiable, Equatable, Sendable {
     public var id: String { account.id }
     public var account: AccountConfig
@@ -159,6 +208,8 @@ public struct AccountSnapshot: Identifiable, Equatable, Sendable {
     public var footerNote: String?
     public var fetchedAt: Date?
     public var stale: Bool
+    /// Prepaid wallet balance for balance-based providers (DeepSeek).
+    public var balance: BalanceInfo?
 
     public init(
         account: AccountConfig,
@@ -170,7 +221,8 @@ public struct AccountSnapshot: Identifiable, Equatable, Sendable {
         extraWindows: [QuotaWindow] = [],
         footerNote: String? = nil,
         fetchedAt: Date? = nil,
-        stale: Bool = false
+        stale: Bool = false,
+        balance: BalanceInfo? = nil
     ) {
         self.account = account
         self.status = status
@@ -182,6 +234,7 @@ public struct AccountSnapshot: Identifiable, Equatable, Sendable {
         self.footerNote = footerNote
         self.fetchedAt = fetchedAt
         self.stale = stale
+        self.balance = balance
     }
 
     /// Effective remaining capacity considering both primary and secondary windows (bounded by the tightest active window).
@@ -219,6 +272,9 @@ public struct ProviderGroupSummary: Identifiable, Equatable, Sendable {
     public var primaryWindowLabel: String
     public var secondaryWindowLabel: String?
     public var reportingCount: Int
+    /// Human-readable override for balance-based providers, e.g. "$471.22".
+    /// Rendered instead of a percentage in the menu bar and card header.
+    public var displayOverride: String? = nil
 
     public var combinedPrimaryUsed: Double? {
         combinedPrimaryRemaining.map { max(0, min(100, 100.0 - $0)) }

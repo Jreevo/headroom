@@ -125,6 +125,8 @@ public final class UsageStore: ObservableObject {
             return await CursorAdapter.fetch(account: account)
         case .antigravity:
             return await AntigravityAdapter.fetch(account: account)
+        case .deepseek:
+            return await DeepSeekAdapter.fetch(account: account)
         }
     }
 }

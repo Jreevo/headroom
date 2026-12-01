@@ -65,8 +65,7 @@ public enum KeychainHelper {
     }
 
     /// Reads a generic password via `/usr/bin/security` (Apple-signed, avoids repeated Keychain ACL prompts for CLI-created items).
-    public static func readGenericPassword(service: String) -> String? {
-        let proc = Process()
+    public static func readGenericPassword(service: String) -> String? {        let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         proc.arguments = ["find-generic-password", "-s", service, "-w"]
         let outPipe = Pipe()
@@ -81,6 +80,23 @@ public enum KeychainHelper {
             return (trimmed?.isEmpty == false) ? trimmed : nil
         } catch {
             return nil
+        }
+    }
+
+    /// Stores (or replaces) a generic password in the login Keychain.
+    @discardableResult
+    public static func saveGenericPassword(service: String, account: String = "headroom", value: String) -> Bool {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        proc.arguments = ["add-generic-password", "-U", "-s", service, "-a", account, "-w", value]
+        proc.standardOutput = Pipe()
+        proc.standardError = Pipe()
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus == 0
+        } catch {
+            return false
         }
     }
 }

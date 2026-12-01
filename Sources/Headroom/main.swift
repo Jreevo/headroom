@@ -63,6 +63,9 @@ enum HeadroomProbeCLI {
                         let reset = TimeFormatting.relativeReset(s.resetsAt).map { " resets \($0)" } ?? ""
                         parts.append("\(s.label): \(Int(s.remainingPercent.rounded()))% left\(reset)")
                     }
+                    if let balance = snap.balance {
+                        parts.append("balance \(balance.formatted)")
+                    }
                     if let note = snap.footerNote {
                         parts.append(note)
                     }
