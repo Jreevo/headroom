@@ -109,6 +109,16 @@ struct ProviderCardView: View {
                     prominent: true
                 )
             }
+
+            ForEach(summary.combinedMeterWindows) { window in
+                CompactMeterRow(
+                    label: window.label,
+                    remainingPercent: window.remainingPercent,
+                    metricMode: metricMode,
+                    resetText: TimeFormatting.relativeReset(window.resetsAt).map { "↻ \($0)" },
+                    prominent: true
+                )
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -206,9 +216,18 @@ struct AccountRowView: View {
                         prominent: false
                     )
                 }
-                if !snapshot.extraWindows.isEmpty || (snapshot.email != nil && snapshot.footerNote != nil) {
+                ForEach(snapshot.meterExtraWindows) { window in
+                    CompactMeterRow(
+                        label: window.label,
+                        remainingPercent: window.remainingPercent,
+                        metricMode: metricMode,
+                        resetText: meterRightText(for: window),
+                        prominent: false
+                    )
+                }
+                if !snapshot.chipExtraWindows.isEmpty || (snapshot.email != nil && snapshot.footerNote != nil) {
                     HStack(spacing: 8) {
-                        ForEach(snapshot.extraWindows) { extra in
+                        ForEach(snapshot.chipExtraWindows) { extra in
                             let val = metricMode == .remaining ? extra.remainingPercent : extra.usedPercent
                             Text("\(extra.label) \(Int(val.rounded()))%")
                                 .font(.system(size: 9.5))
@@ -294,7 +313,7 @@ struct CompactMeterRow: View {
             Text(label.uppercased())
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .frame(width: 34, alignment: .leading)
+                .frame(width: 40, alignment: .leading)
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {

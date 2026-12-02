@@ -88,4 +88,34 @@ final class AggregatorTests: XCTestCase {
         XCTAssertEqual(snap?.extraWindows.count, 2)
         XCTAssertNil(snap?.extraWindows.first?.resetsAt) // 1969 epoch-zero ignored
     }
+
+    func testModelLimitsArePooledAcrossAccounts() {
+        let a = AccountConfig(id: "claude:a", provider: .claude, label: "A", weight: 20)
+        let b = AccountConfig(id: "claude:b", provider: .claude, label: "B", weight: 20)
+        let soon = Date().addingTimeInterval(3600)
+        let later = Date().addingTimeInterval(7200)
+        let snaps = [
+            AccountSnapshot(
+                account: a, status: .ok,
+                secondaryWindow: QuotaWindow(id: "7d", label: "7d", usedPercent: 50),
+                extraWindows: [QuotaWindow(id: "7d_fable", label: "Fable", usedPercent: 100, resetsAt: later, showsAsMeter: true)]
+            ),
+            AccountSnapshot(
+                account: b, status: .ok,
+                secondaryWindow: QuotaWindow(id: "7d", label: "7d", usedPercent: 50),
+                extraWindows: [
+                    QuotaWindow(id: "7d_fable", label: "Fable", usedPercent: 60, resetsAt: soon, showsAsMeter: true),
+                    QuotaWindow(id: "chip", label: "Chip", usedPercent: 10)
+                ]
+            )
+        ]
+        let summary = UsageAggregator.summarizeGroup(provider: .claude, snapshots: snaps, weightedPooling: true)
+        XCTAssertEqual(summary.combinedMeterWindows.count, 1)
+        let fable = summary.combinedMeterWindows[0]
+        XCTAssertEqual(fable.label, "Fable")
+        XCTAssertEqual(fable.remainingPercent, 20, accuracy: 0.01)
+        XCTAssertEqual(fable.resetsAt, soon)
+        XCTAssertEqual(snaps[1].meterExtraWindows.count, 1)
+        XCTAssertEqual(snaps[1].chipExtraWindows.map(\.id), ["chip"])
+    }
 }

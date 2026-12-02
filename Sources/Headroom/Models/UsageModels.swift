@@ -114,6 +114,9 @@ public struct QuotaWindow: Identifiable, Equatable, Sendable {
     public var usedPercent: Double
     public var resetsAt: Date?
     public var detail: String?
+    /// Shown as a full meter row (with reset time) and pooled across accounts, rather than as a small text chip.
+    /// Used for per-model weekly limits such as Claude's Fable cap.
+    public var showsAsMeter: Bool
 
     public var remainingPercent: Double {
         max(0, min(100, 100.0 - usedPercent))
@@ -124,13 +127,15 @@ public struct QuotaWindow: Identifiable, Equatable, Sendable {
         label: String,
         usedPercent: Double,
         resetsAt: Date? = nil,
-        detail: String? = nil
+        detail: String? = nil,
+        showsAsMeter: Bool = false
     ) {
         self.id = id
         self.label = label
         self.usedPercent = max(0, min(100, usedPercent))
         self.resetsAt = resetsAt
         self.detail = detail
+        self.showsAsMeter = showsAsMeter
     }
 }
 
@@ -159,6 +164,11 @@ public struct AccountSnapshot: Identifiable, Equatable, Sendable {
     public var footerNote: String?
     public var fetchedAt: Date?
     public var stale: Bool
+
+    /// Extra windows shown as full meter rows (e.g. per-model limits).
+    public var meterExtraWindows: [QuotaWindow] { extraWindows.filter(\.showsAsMeter) }
+    /// Extra windows shown as compact text chips.
+    public var chipExtraWindows: [QuotaWindow] { extraWindows.filter { !$0.showsAsMeter } }
 
     public init(
         account: AccountConfig,
@@ -219,6 +229,8 @@ public struct ProviderGroupSummary: Identifiable, Equatable, Sendable {
     public var primaryWindowLabel: String
     public var secondaryWindowLabel: String?
     public var reportingCount: Int
+    /// Pooled per-model limits (e.g. Fable 7d) across the accounts that report them.
+    public var combinedMeterWindows: [QuotaWindow] = []
 
     public var combinedPrimaryUsed: Double? {
         combinedPrimaryRemaining.map { max(0, min(100, 100.0 - $0)) }
