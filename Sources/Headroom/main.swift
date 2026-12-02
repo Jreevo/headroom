@@ -48,7 +48,10 @@ enum HeadroomProbeCLI {
             } else {
                 combinedStr = "no live quota"
             }
-            print("[\(summary.provider.displayName)] Combined: \(combinedStr)")
+            let modelStr = summary.combinedMeterWindows
+                .map { " | \($0.label): \(Int($0.remainingPercent.rounded()))% left" }
+                .joined()
+            print("[\(summary.provider.displayName)] Combined: \(combinedStr)\(modelStr)")
             for snap in summary.snapshots {
                 let bestTag = (snap.id == summary.bestAccountId) ? " [BEST]" : ""
                 let planTag = snap.planBadge.map { " (\($0))" } ?? ""
@@ -62,6 +65,10 @@ enum HeadroomProbeCLI {
                     if let s = snap.secondaryWindow {
                         let reset = TimeFormatting.relativeReset(s.resetsAt).map { " resets \($0)" } ?? ""
                         parts.append("\(s.label): \(Int(s.remainingPercent.rounded()))% left\(reset)")
+                    }
+                    for m in snap.meterExtraWindows {
+                        let reset = TimeFormatting.relativeReset(m.resetsAt).map { " resets \($0)" } ?? ""
+                        parts.append("\(m.label): \(Int(m.remainingPercent.rounded()))% left\(reset)")
                     }
                     if let note = snap.footerNote {
                         parts.append(note)

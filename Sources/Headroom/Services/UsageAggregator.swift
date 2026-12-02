@@ -89,7 +89,7 @@ public enum UsageAggregator {
             return lhs.account.label.localizedCaseInsensitiveCompare(rhs.account.label) == .orderedAscending
         }
 
-        return ProviderGroupSummary(
+        var summary = ProviderGroupSummary(
             provider: provider,
             snapshots: sorted,
             combinedPrimaryRemaining: combinedPrimary,
@@ -103,5 +103,39 @@ public enum UsageAggregator {
             secondaryWindowLabel: secondaryLabel,
             reportingCount: reportingCount
         )
+        summary.combinedMeterWindows = combineMeterWindows(snapshots: snapshots, weightedPooling: weightedPooling)
+        return summary
+    }
+
+    /// Pools per-model meter windows (e.g. Fable 7d) by id across the accounts that report them,
+    /// using the same weighting as the main pool. Reset time is the soonest among accounts with usage.
+    static func combineMeterWindows(snapshots: [AccountSnapshot], weightedPooling: Bool) -> [QuotaWindow] {
+        var order: [String] = []
+        var labels: [String: String] = [:]
+        var weightedSums: [String: Double] = [:]
+        var weightTotals: [String: Double] = [:]
+        var resets: [String: Date] = [:]
+
+        for snap in snapshots {
+            let weight = weightedPooling ? max(0.1, snap.account.weight) : 1.0
+            for window in snap.meterExtraWindows {
+                if labels[window.id] == nil {
+                    order.append(window.id)
+                    labels[window.id] = window.label
+                }
+                weightedSums[window.id, default: 0] += window.remainingPercent * weight
+                weightTotals[window.id, default: 0] += weight
+                if window.usedPercent > 0, let reset = window.resetsAt,
+                   resets[window.id].map({ reset < $0 }) ?? true {
+                    resets[window.id] = reset
+                }
+            }
+        }
+
+        return order.compactMap { id in
+            guard let total = weightTotals[id], total > 0, let label = labels[id] else { return nil }
+            let remaining = (weightedSums[id] ?? 0) / total
+            return QuotaWindow(id: id, label: label, usedPercent: 100.0 - remaining, resetsAt: resets[id], showsAsMeter: true)
+        }
     }
 }

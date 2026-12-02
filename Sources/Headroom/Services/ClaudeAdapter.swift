@@ -35,6 +35,7 @@ public enum ClaudeAdapter {
             let kind: String?
             let group: String?
             let percent: Double?
+            let percent_precise: Double?
             let resets_at: String?
             let scope: Scope?
         }
@@ -129,17 +130,25 @@ public enum ClaudeAdapter {
 
             var extras: [QuotaWindow] = []
             if let opus = decoded.seven_day_opus, let u = opus.utilization {
-                extras.append(QuotaWindow(id: "7d_opus", label: "Opus 7d", usedPercent: u, resetsAt: parseISO8601(opus.resets_at)))
+                extras.append(QuotaWindow(id: "7d_opus", label: "Opus", usedPercent: u, resetsAt: parseISO8601(opus.resets_at), showsAsMeter: true))
             }
             if let sonnet = decoded.seven_day_sonnet, let u = sonnet.utilization {
-                extras.append(QuotaWindow(id: "7d_sonnet", label: "Sonnet 7d", usedPercent: u, resetsAt: parseISO8601(sonnet.resets_at)))
+                extras.append(QuotaWindow(id: "7d_sonnet", label: "Sonnet", usedPercent: u, resetsAt: parseISO8601(sonnet.resets_at), showsAsMeter: true))
             }
             if let limits = decoded.limits {
                 for lim in limits where lim.kind == "weekly_scoped" {
-                    guard let pct = lim.percent, let modelName = lim.scope?.model?.display_name, !modelName.isEmpty else { continue }
-                    let id = "7d_scoped_\(modelName.lowercased())"
+                    guard let pct = lim.percent_precise ?? lim.percent,
+                          let modelName = lim.scope?.model?.display_name, !modelName.isEmpty else { continue }
+                    // Legacy per-model fields (seven_day_opus / seven_day_sonnet) use the same model ids.
+                    let id = "7d_\(modelName.lowercased())"
                     if !extras.contains(where: { $0.id == id }) {
-                        extras.append(QuotaWindow(id: id, label: "\(modelName) 7d", usedPercent: pct, resetsAt: parseISO8601(lim.resets_at)))
+                        extras.append(QuotaWindow(
+                            id: id,
+                            label: modelName,
+                            usedPercent: pct,
+                            resetsAt: parseISO8601(lim.resets_at),
+                            showsAsMeter: true
+                        ))
                     }
                 }
             }
