@@ -35,7 +35,15 @@ public struct AppConfig: Codable, Equatable, Sendable {
         if let data = try? Data(contentsOf: configFileURL),
            let decoded = try? JSONDecoder().decode(AppConfig.self, from: data),
            !decoded.accounts.isEmpty {
-            return decoded
+            var config = decoded
+            // DeepSeek is balance-based and has no local sign-in file of its own; add it once a
+            // credential becomes discoverable (T3 Code key, env var, or Headroom's Keychain item).
+            if !config.accounts.contains(where: { $0.provider == .deepseek }),
+               DeepSeekAdapter.hasDiscoverableCredential() {
+                config.accounts.append(DeepSeekAdapter.defaultAccount())
+                config.save()
+            }
+            return config
         }
         let discovered = AppConfig(accounts: AccountDiscovery.discoverLocalAccounts())
         discovered.save()
@@ -172,6 +180,11 @@ public enum AccountDiscovery {
                 enabled: true,
                 subtitle: nil
             ))
+        }
+
+        // 5. Discover DeepSeek (T3 Code's stored provider key, env var, or Headroom's Keychain item)
+        if DeepSeekAdapter.hasDiscoverableCredential() {
+            result.append(DeepSeekAdapter.defaultAccount())
         }
 
         return result

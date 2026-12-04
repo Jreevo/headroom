@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var newLabel: String = ""
     @State private var newPath: String = "~/.claude-"
     @State private var newWeight: Double = 1.0
+    @State private var newAPIKey: String = ""
+    @State private var newBalanceAnchor: String = ""
     @State private var showAddForm: Bool = false
 
     private let refreshChoices = [60, 120, 180, 300, 600]
@@ -178,6 +180,14 @@ struct SettingsView: View {
                                     .frame(width: 58)
                                 }
 
+                                if acct.provider.isBalanceBased {
+                                    TextField("Full", text: anchorBinding(index))
+                                        .textFieldStyle(.roundedBorder)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .frame(width: 56)
+                                        .help("Balance that counts as a full meter (e.g. your usual top-up)")
+                                }
+
                                 Button {
                                     store.updateConfig { $0.accounts.remove(at: index) }
                                 } label: {
@@ -216,6 +226,24 @@ struct SettingsView: View {
         }
     }
 
+    private func anchorBinding(_ index: Int) -> Binding<String> {
+        Binding(
+            get: {
+                guard store.config.accounts.indices.contains(index),
+                      let anchor = store.config.accounts[index].balanceAnchor else { return "" }
+                return String(format: "%.0f", anchor)
+            },
+            set: { raw in
+                guard store.config.accounts.indices.contains(index) else { return }
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                let value = Double(trimmed)
+                store.updateConfig {
+                    $0.accounts[index].balanceAnchor = (value ?? 0) > 0 ? value : nil
+                }
+            }
+        )
+    }
+
     private var addAccountForm: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -231,6 +259,7 @@ struct SettingsView: View {
                     case .codex: newPath = "~/.codex-"
                     case .cursor: newPath = "keychain:cursor-access-token"
                     case .antigravity: newPath = "~/.gemini/antigravity/oauth_creds.json"
+                    case .deepseek: newPath = "t3:deepseek"
                     }
                 }
 
@@ -246,22 +275,52 @@ struct SettingsView: View {
 
                 Button("Save") {
                     let cleanLabel = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let cleanPath = newPath.trimmingCharacters(in: .whitespacesAndNewlines)
+                    var cleanPath = newPath.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !cleanLabel.isEmpty, !cleanPath.isEmpty else { return }
+
+                    // A pasted DeepSeek key goes to the macOS Keychain, never to config.json.
+                    let pastedKey = newAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if newProvider == .deepseek, !pastedKey.isEmpty {
+                        KeychainHelper.saveGenericPassword(
+                            service: DeepSeekAdapter.defaultKeychainService,
+                            value: pastedKey
+                        )
+                        cleanPath = "keychain:\(DeepSeekAdapter.defaultKeychainService)"
+                    }
+
+                    let anchor = Double(newBalanceAnchor.trimmingCharacters(in: .whitespacesAndNewlines))
+
                     let newAccount = AccountConfig(
                         id: "\(newProvider.rawValue):\(UUID().uuidString.prefix(8))",
                         provider: newProvider,
                         label: cleanLabel,
                         configPath: cleanPath,
                         weight: newWeight,
-                        enabled: true
+                        enabled: true,
+                        balanceAnchor: newProvider.isBalanceBased ? ((anchor ?? 0) > 0 ? anchor : nil) : nil
                     )
                     store.updateConfig({ $0.accounts.append(newAccount) }, triggerRefresh: true)
                     newLabel = ""
+                    newAPIKey = ""
+                    newBalanceAnchor = ""
                     showAddForm = false
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
+            }
+
+            if newProvider == .deepseek {
+                HStack {
+                    SecureField("DeepSeek API key (leave empty to use T3's key)", text: $newAPIKey)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11, design: .monospaced))
+
+                    TextField("Full balance", text: $newBalanceAnchor)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11, design: .monospaced))
+                        .frame(width: 90)
+                        .help("Optional: balance that counts as 100% for the meter")
+                }
             }
         }
         .padding(8)

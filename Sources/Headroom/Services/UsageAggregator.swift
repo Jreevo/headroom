@@ -32,11 +32,27 @@ public enum UsageAggregator {
         var secondaryLabel: String?
         var reportingCount = 0
 
+        var balanceTotal = 0.0
+        var balanceCurrency: String?
+        var sawBalance = false
+
         for snap in snapshots {
             let weight = weightedPooling ? max(0.1, snap.account.weight) : 1.0
             let hasAnyWindow = snap.primaryWindow != nil || snap.secondaryWindow != nil
             if hasAnyWindow {
                 reportingCount += 1
+            }
+
+            if let balance = snap.balance {
+                sawBalance = true
+                if let currency = balanceCurrency {
+                    if currency == balance.currency {
+                        balanceTotal += balance.amount
+                    }
+                } else {
+                    balanceCurrency = balance.currency
+                    balanceTotal = balance.amount
+                }
             }
 
             if let p = snap.primaryWindow {
@@ -101,7 +117,10 @@ public enum UsageAggregator {
             soonestReset: soonestReset,
             primaryWindowLabel: primaryLabel,
             secondaryWindowLabel: secondaryLabel,
-            reportingCount: reportingCount
+            reportingCount: reportingCount,
+            displayOverride: sawBalance
+                ? BalanceInfo.format(balanceTotal, currency: balanceCurrency ?? "USD")
+                : nil
         )
         summary.combinedMeterWindows = combineMeterWindows(snapshots: snapshots, weightedPooling: weightedPooling)
         return summary

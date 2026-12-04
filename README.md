@@ -11,6 +11,7 @@ A lightweight, native macOS menu bar app that monitors and **combines** AI usage
 - **Codex** (single or multi-account via `CODEX_HOME` and `codex app-server` JSON-RPC)
 - **Cursor** (local `cursor-access-token` Keychain entry or Cursor IDE `state.vscdb`)
 - **Antigravity** (standalone OAuth `oauth_creds.json` -> Google Code Assist quota API)
+- **DeepSeek** (prepaid credit balance via `api.deepseek.com/user/balance`; reads the API key T3 Code already stores, or one pasted in Settings)
 
 ## Features
 - **Simultaneous multi-account polling** — no swapping active profiles

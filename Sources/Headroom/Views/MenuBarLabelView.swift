@@ -44,6 +44,9 @@ struct MenuBarLabelView: View {
             return [(lowest.provider.shortCode, "\(Int(val.rounded()))%")]
         case .compactSummary:
             let pairs: [(String, String)] = store.summaries.compactMap { summary in
+                if let override = summary.displayOverride {
+                    return (summary.provider.shortCode, override)
+                }
                 guard let rem = summary.combinedEffectiveRemaining else { return nil }
                 let val = store.config.metricMode == .remaining ? rem : (100 - rem)
                 return (summary.provider.shortCode, "\(Int(val.rounded()))%")
@@ -51,7 +54,7 @@ struct MenuBarLabelView: View {
             if pairs.isEmpty {
                 return store.isRefreshing ? [("HR", "…")] : []
             }
-            return Array(pairs.prefix(4))
+            return Array(pairs.prefix(5))
         }
     }
 
