@@ -58,7 +58,12 @@ struct ProviderCardView: View {
 
             Spacer()
 
-            if let eff = summary.combinedEffectiveRemaining {
+            if let override = summary.displayOverride {
+                Text(override)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(summary.provider.accentColor)
+            } else if let eff = summary.combinedEffectiveRemaining {
                 let displayVal = metricMode == .remaining ? eff : (100 - eff)
                 HStack(spacing: 4) {
                     Circle()
@@ -198,7 +203,13 @@ struct AccountRowView: View {
                 }
 
             case .ok, .rateLimited:
-                if let p = snapshot.primaryWindow {
+                if let balance = snapshot.balance {
+                    BalanceRowView(
+                        balance: balance,
+                        remainingPercent: snapshot.primaryWindow?.remainingPercent,
+                        note: snapshot.footerNote
+                    )
+                } else if let p = snapshot.primaryWindow {
                     CompactMeterRow(
                         label: p.label,
                         remainingPercent: p.remainingPercent,
@@ -207,7 +218,7 @@ struct AccountRowView: View {
                         prominent: false
                     )
                 }
-                if let s = snapshot.secondaryWindow {
+                if snapshot.balance == nil, let s = snapshot.secondaryWindow {
                     CompactMeterRow(
                         label: s.label,
                         remainingPercent: s.remainingPercent,
@@ -225,7 +236,8 @@ struct AccountRowView: View {
                         prominent: false
                     )
                 }
-                if !snapshot.chipExtraWindows.isEmpty || (snapshot.email != nil && snapshot.footerNote != nil) {
+                if snapshot.balance == nil,
+                   !snapshot.chipExtraWindows.isEmpty || (snapshot.email != nil && snapshot.footerNote != nil) {
                     HStack(spacing: 8) {
                         ForEach(snapshot.chipExtraWindows) { extra in
                             let val = metricMode == .remaining ? extra.remainingPercent : extra.usedPercent
@@ -289,6 +301,49 @@ struct AccountRowView: View {
             parts.append("↻ \(reset)")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+struct BalanceRowView: View {
+    let balance: BalanceInfo
+    /// Present when the account has a "full balance" anchor configured.
+    let remainingPercent: Double?
+    let note: String?
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Text("BALANCE")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .leading)
+
+            if let remainingPercent {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.10))
+                        Capsule()
+                            .fill(HeadroomPalette.color(forRemaining: remainingPercent).gradient)
+                            .frame(width: max(4, geo.size.width * max(0, min(1, remainingPercent / 100.0))))
+                    }
+                }
+                .frame(height: 5)
+            } else {
+                Spacer(minLength: 4)
+            }
+
+            Text(balance.formatted)
+                .font(.system(size: 11.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+
+            if let note {
+                Text(note)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
     }
 }
 
