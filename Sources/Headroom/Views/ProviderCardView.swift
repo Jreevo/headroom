@@ -78,6 +78,18 @@ struct ProviderCardView: View {
         }
     }
 
+    private var primaryResetText: String? {
+        TimeFormatting.relativeReset(summary.soonestReset).map { "↻ \($0)" }
+    }
+
+    /// Every reset text shown in the combined banner, so its rows can share one column width.
+    private var combinedResetTexts: [String] {
+        let windowTexts = summary.combinedMeterWindows.map { window in
+            TimeFormatting.relativeReset(window.resetsAt).map { "↻ \($0)" }
+        }
+        return ([primaryResetText] + windowTexts).compactMap { $0 }
+    }
+
     private var combinedBanner: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -98,7 +110,8 @@ struct ProviderCardView: View {
                     label: summary.primaryWindowLabel,
                     remainingPercent: pRem,
                     metricMode: metricMode,
-                    resetText: TimeFormatting.relativeReset(summary.soonestReset).map { "↻ \($0)" },
+                    resetText: primaryResetText,
+                    resetColumnTexts: combinedResetTexts,
                     prominent: true
                 )
             }
@@ -108,9 +121,8 @@ struct ProviderCardView: View {
                     label: sLabel,
                     remainingPercent: sRem,
                     metricMode: metricMode,
-                    resetText: summary.combinedPrimaryRemaining == nil
-                        ? TimeFormatting.relativeReset(summary.soonestReset).map { "↻ \($0)" }
-                        : nil,
+                    resetText: summary.combinedPrimaryRemaining == nil ? primaryResetText : nil,
+                    resetColumnTexts: combinedResetTexts,
                     prominent: true
                 )
             }
@@ -121,6 +133,7 @@ struct ProviderCardView: View {
                     remainingPercent: window.remainingPercent,
                     metricMode: metricMode,
                     resetText: TimeFormatting.relativeReset(window.resetsAt).map { "↻ \($0)" },
+                    resetColumnTexts: combinedResetTexts,
                     prominent: true
                 )
             }
@@ -215,6 +228,7 @@ struct AccountRowView: View {
                         remainingPercent: p.remainingPercent,
                         metricMode: metricMode,
                         resetText: meterRightText(for: p),
+                        resetColumnTexts: meterResetTexts,
                         prominent: false
                     )
                 }
@@ -224,6 +238,7 @@ struct AccountRowView: View {
                         remainingPercent: s.remainingPercent,
                         metricMode: metricMode,
                         resetText: meterRightText(for: s),
+                        resetColumnTexts: meterResetTexts,
                         prominent: false
                     )
                 }
@@ -233,6 +248,7 @@ struct AccountRowView: View {
                         remainingPercent: window.remainingPercent,
                         metricMode: metricMode,
                         resetText: meterRightText(for: window),
+                        resetColumnTexts: meterResetTexts,
                         prominent: false
                     )
                 }
@@ -290,6 +306,12 @@ struct AccountRowView: View {
                 ? RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.03))
                 : nil
         )
+    }
+
+    /// Every right-hand text shown in this account's meter rows, so they can share one column width.
+    private var meterResetTexts: [String] {
+        ([snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 } + snapshot.meterExtraWindows)
+            .compactMap { meterRightText(for: $0) }
     }
 
     private func meterRightText(for window: QuotaWindow) -> String? {
@@ -352,6 +374,9 @@ struct CompactMeterRow: View {
     let remainingPercent: Double
     let metricMode: MeterMetricMode
     let resetText: String?
+    /// Reset texts of all rows in the same group. The column is sized to the widest one, even on
+    /// rows without a reset text, so every bar in the group has the same length.
+    let resetColumnTexts: [String]
     let prominent: Bool
 
     private var fillFraction: Double {
@@ -390,13 +415,18 @@ struct CompactMeterRow: View {
                 .fixedSize()
                 .frame(width: 38, alignment: .trailing)
 
-            if let resetText {
-                Text(resetText)
-                    .font(.system(size: 9.5, weight: .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 58, alignment: .trailing)
-                    .lineLimit(1)
+            if !resetColumnTexts.isEmpty {
+                ZStack(alignment: .trailing) {
+                    ForEach(Array(resetColumnTexts.enumerated()), id: \.offset) { _, text in
+                        Text(text).hidden()
+                    }
+                    Text(resetText ?? "")
+                }
+                .font(.system(size: 9.5, weight: .regular))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(minWidth: 58, alignment: .trailing)
             }
         }
     }
