@@ -118,4 +118,30 @@ final class AggregatorTests: XCTestCase {
         XCTAssertEqual(snaps[1].meterExtraWindows.count, 1)
         XCTAssertEqual(snaps[1].chipExtraWindows.map(\.id), ["chip"])
     }
+
+    func testCombinedResetsTrackEachWindowSeparately() {
+        let now = Date()
+        func snap(_ id: String, primary: QuotaWindow?, weekUsed: Double, weekReset: TimeInterval) -> AccountSnapshot {
+            AccountSnapshot(
+                account: AccountConfig(id: id, provider: .claude, label: id),
+                status: .ok,
+                primaryWindow: primary,
+                secondaryWindow: QuotaWindow(id: "7d", label: "7d", usedPercent: weekUsed, resetsAt: now.addingTimeInterval(weekReset))
+            )
+        }
+        let fiveHour = QuotaWindow(id: "5h", label: "5h", usedPercent: 10, resetsAt: now.addingTimeInterval(9000))
+        let summary = UsageAggregator.summarizeGroup(provider: .claude, snapshots: [
+            snap("a", primary: fiveHour, weekUsed: 40, weekReset: 300_000),
+            snap("b", primary: fiveHour, weekUsed: 20, weekReset: 200_000),
+            snap("unused", primary: fiveHour, weekUsed: 0, weekReset: 100_000),
+            // Weekly-only account resetting before the 5h window must not affect the 5h countdown.
+            snap("weekly-only", primary: nil, weekUsed: 50, weekReset: 5000)
+        ], weightedPooling: true)
+        XCTAssertEqual(summary.soonestPrimaryReset, now.addingTimeInterval(9000))
+        XCTAssertEqual(summary.soonestSecondaryReset, now.addingTimeInterval(5000))
+
+        let withoutWeeklyOnly = UsageAggregator.summarizeGroup(
+            provider: .claude, snapshots: summary.snapshots.filter { $0.id != "weekly-only" }, weightedPooling: true)
+        XCTAssertEqual(withoutWeeklyOnly.soonestSecondaryReset, now.addingTimeInterval(200_000))
+    }
 }

@@ -79,7 +79,11 @@ struct ProviderCardView: View {
     }
 
     private var primaryResetText: String? {
-        TimeFormatting.relativeReset(summary.soonestReset).map { "↻ \($0)" }
+        TimeFormatting.relativeReset(summary.soonestPrimaryReset).map { "↻ \($0)" }
+    }
+
+    private var secondaryResetText: String? {
+        TimeFormatting.relativeReset(summary.soonestSecondaryReset).map { "↻ \($0)" }
     }
 
     /// Every reset text shown in the combined banner, so its rows can share one column width.
@@ -87,7 +91,7 @@ struct ProviderCardView: View {
         let windowTexts = summary.combinedMeterWindows.map { window in
             TimeFormatting.relativeReset(window.resetsAt).map { "↻ \($0)" }
         }
-        return ([primaryResetText] + windowTexts).compactMap { $0 }
+        return ([primaryResetText, secondaryResetText] + windowTexts).compactMap { $0 }
     }
 
     private var combinedBanner: some View {
@@ -121,7 +125,7 @@ struct ProviderCardView: View {
                     label: sLabel,
                     remainingPercent: sRem,
                     metricMode: metricMode,
-                    resetText: summary.combinedPrimaryRemaining == nil ? primaryResetText : nil,
+                    resetText: secondaryResetText,
                     resetColumnTexts: combinedResetTexts,
                     prominent: true
                 )
