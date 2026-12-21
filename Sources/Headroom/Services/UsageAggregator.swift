@@ -27,7 +27,8 @@ public enum UsageAggregator {
         var bestId: String?
         var bestEffective = -1.0
         var bestSecondary = -1.0
-        var soonestReset: Date?
+        var soonestPrimaryReset: Date?
+        var soonestSecondaryReset: Date?
         var primaryLabel = "Primary"
         var secondaryLabel: String?
         var reportingCount = 0
@@ -60,9 +61,7 @@ public enum UsageAggregator {
                 primaryWeightedSum += p.remainingPercent * weight
                 primaryWeightTotal += weight
                 if p.usedPercent > 0, let reset = p.resetsAt {
-                    if soonestReset == nil || reset < soonestReset! {
-                        soonestReset = reset
-                    }
+                    soonestPrimaryReset = min(soonestPrimaryReset ?? reset, reset)
                 }
             }
 
@@ -70,10 +69,8 @@ public enum UsageAggregator {
                 secondaryLabel = s.label
                 secondaryWeightedSum += s.remainingPercent * weight
                 secondaryWeightTotal += weight
-                if snap.primaryWindow == nil, s.usedPercent > 0, let reset = s.resetsAt {
-                    if soonestReset == nil || reset < soonestReset! {
-                        soonestReset = reset
-                    }
+                if s.usedPercent > 0, let reset = s.resetsAt {
+                    soonestSecondaryReset = min(soonestSecondaryReset ?? reset, reset)
                 }
             }
 
@@ -114,7 +111,8 @@ public enum UsageAggregator {
             availablePoolUnits: availableUnits,
             totalPoolUnits: totalUnits,
             bestAccountId: snapshots.count > 1 ? bestId : nil,
-            soonestReset: soonestReset,
+            soonestPrimaryReset: soonestPrimaryReset,
+            soonestSecondaryReset: soonestSecondaryReset,
             primaryWindowLabel: primaryLabel,
             secondaryWindowLabel: secondaryLabel,
             reportingCount: reportingCount,

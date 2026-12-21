@@ -277,8 +277,10 @@ public struct ProviderGroupSummary: Identifiable, Equatable, Sendable {
     public var totalPoolUnits: Double
     /// ID of the account with the highest effective remaining headroom.
     public var bestAccountId: String?
-    /// Soonest reset timestamp among accounts that have non-zero usage.
-    public var soonestReset: Date?
+    /// Soonest primary-window reset among accounts with non-zero primary usage.
+    public var soonestPrimaryReset: Date?
+    /// Soonest secondary-window reset among accounts with non-zero secondary usage.
+    public var soonestSecondaryReset: Date?
     public var primaryWindowLabel: String
     public var secondaryWindowLabel: String?
     public var reportingCount: Int
