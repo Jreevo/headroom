@@ -386,7 +386,9 @@ struct CompactMeterRow: View {
                 .font(.system(size: prominent ? 11.5 : 11, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(barColor)
-                .frame(width: 32, alignment: .trailing)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(width: 38, alignment: .trailing)
 
             if let resetText {
                 Text(resetText)
