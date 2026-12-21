@@ -58,9 +58,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.1</string>
+    <string>0.2.2</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>4</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
@@ -73,13 +73,15 @@ EOF
 
 # SIGN_IDENTITY="Developer ID Application" signs for distribution (scripts/release.sh sets it);
 # the default ad-hoc signature only runs on the Mac that built it.
+# SIGN_KEYCHAIN limits the identity lookup to one keychain.
 IDENTITY="${SIGN_IDENTITY:--}"
 if [ "$IDENTITY" = "-" ]; then
     echo "Ad-hoc signing $APP_BUNDLE..."
     codesign --force --deep --sign - "$APP_BUNDLE"
 else
     echo "Signing $APP_BUNDLE with $IDENTITY (hardened runtime)..."
-    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP_BUNDLE"
+    codesign --force --options runtime --timestamp ${SIGN_KEYCHAIN:+--keychain "$SIGN_KEYCHAIN"} \
+        --sign "$IDENTITY" "$APP_BUNDLE"
 fi
 
 echo "Built: $APP_BUNDLE"
