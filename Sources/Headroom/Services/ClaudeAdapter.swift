@@ -10,6 +10,12 @@ public enum ClaudeAdapter {
             let expiresAt: Double?
             let subscriptionType: String?
             let rateLimitTier: String?
+
+            var isFresh: Bool {
+                guard let accessToken, !accessToken.isEmpty else { return false }
+                guard let expiresAt else { return true }
+                return Date(timeIntervalSince1970: expiresAt / 1000.0) > Date().addingTimeInterval(15)
+            }
         }
         let claudeAiOauth: OAuth?
     }
@@ -48,11 +54,22 @@ public enum ClaudeAdapter {
     }
 
     public static func fetch(account: AccountConfig) async -> AccountSnapshot {
+        await fetch(account: account, renewer: .shared)
+    }
+
+    static func fetch(account: AccountConfig, renewer: ClaudeLoginRenewer) async -> AccountSnapshot {
         let configDir = KeychainHelper.expandTilde(account.configPath ?? "~/.claude")
         let email = account.subtitle ?? readProfileEmail(configDir: configDir)
 
-        guard let creds = loadCredentials(configDir: configDir),
-              let oauth = creds.claudeAiOauth,
+        var creds = loadCredentials(configDir: configDir)
+        if let oauth = creds?.claudeAiOauth, !oauth.isFresh, oauth.refreshToken?.isEmpty == false {
+            _ = await renewer.renew(configDir: configDir) {
+                loadCredentials(configDir: configDir)?.claudeAiOauth?.isFresh == true
+            }
+            creds = loadCredentials(configDir: configDir)
+        }
+
+        guard let oauth = creds?.claudeAiOauth,
               let token = oauth.accessToken,
               !token.isEmpty else {
             return AccountSnapshot(
@@ -64,16 +81,13 @@ public enum ClaudeAdapter {
 
         let planBadge = formatPlanBadge(subscriptionType: oauth.subscriptionType, rateLimitTier: oauth.rateLimitTier)
 
-        if let expiresAtMs = oauth.expiresAt {
-            let expiryDate = Date(timeIntervalSince1970: expiresAtMs / 1000.0)
-            if expiryDate < Date().addingTimeInterval(15) {
-                return AccountSnapshot(
-                    account: account,
-                    status: .needsAuth("OAuth token expired — run `CLAUDE_CONFIG_DIR=\(account.configPath ?? "~/.claude") claude` to refresh"),
-                    planBadge: planBadge,
-                    email: email
-                )
-            }
+        guard oauth.isFresh else {
+            return AccountSnapshot(
+                account: account,
+                status: .needsAuth(expiredMessage(configPath: account.configPath)),
+                planBadge: planBadge,
+                email: email
+            )
         }
 
         var request = URLRequest(url: usageURL)
@@ -188,17 +202,16 @@ public enum ClaudeAdapter {
     public static func inspectLocalProfile(configDir: String) -> (hasActiveToken: Bool, weight: Double) {
         guard let creds = loadCredentials(configDir: configDir),
               let oauth = creds.claudeAiOauth,
-              let token = oauth.accessToken,
-              !token.isEmpty else {
+              oauth.accessToken?.isEmpty == false else {
             return (false, 1.0)
         }
-        let notExpired: Bool
-        if let expMs = oauth.expiresAt {
-            notExpired = Date(timeIntervalSince1970: expMs / 1000.0) > Date().addingTimeInterval(15)
-        } else {
-            notExpired = true
-        }
-        return (notExpired, inferredWeight(rateLimitTier: oauth.rateLimitTier, subscriptionType: oauth.subscriptionType))
+        return (oauth.isFresh, inferredWeight(rateLimitTier: oauth.rateLimitTier, subscriptionType: oauth.subscriptionType))
+    }
+
+    static func expiredMessage(configPath: String?) -> String {
+        let path = configPath ?? "~/.claude"
+        let command = ClaudeLoginRenewer.isDefaultConfigDir(path) ? "claude" : "CLAUDE_CONFIG_DIR=\(path) claude"
+        return "Login lapsed, auto-renew failed — run `\(command)`"
     }
 
     public static func inferredWeight(rateLimitTier: String?, subscriptionType: String?) -> Double {
@@ -240,14 +253,21 @@ public enum ClaudeAdapter {
         return nil
     }
 
-    private static func readProfileEmail(configDir: String) -> String? {
-        let path = (configDir as NSString).appendingPathComponent(".claude.json")
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let oauth = json["oauthAccount"] as? [String: Any] else {
-            return nil
+    static func readProfileEmail(configDir: String, home: String = NSHomeDirectory()) -> String? {
+        var paths = [(configDir as NSString).appendingPathComponent(".claude.json")]
+        // The default profile keeps its account details beside ~/.claude; a copy inside it may lack them.
+        if configDir == (home as NSString).appendingPathComponent(".claude") {
+            paths.insert((home as NSString).appendingPathComponent(".claude.json"), at: 0)
         }
-        return oauth["emailAddress"] as? String
+        for path in paths {
+            if let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let oauth = json["oauthAccount"] as? [String: Any],
+               let email = oauth["emailAddress"] as? String {
+                return email
+            }
+        }
+        return nil
     }
 
     private static func parseISO8601(_ str: String?) -> Date? {

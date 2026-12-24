@@ -89,6 +89,11 @@ enum HeadroomProbeCLI {
             }
             print("")
         }
+
+        // Preview only: the probe never writes to the pool.
+        if let plan = PoolPrioritizer.plan(logins: PoolPrioritizer().logins(), snapshots: snapshots, held: []) {
+            print("Claude pool order by weekly reset: \(plan.summary)")
+        }
     }
 }
 

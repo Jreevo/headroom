@@ -6,19 +6,24 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var menuBarMode: MenuBarDisplayMode
     public var metricMode: MeterMetricMode
     public var weightedPooling: Bool
+    /// Steer a local CLIProxyAPI pool to the Claude account that resets soonest. Optional so that config files
+    /// written before this setting still decode; nil means off.
+    public var prioritizePoolByReset: Bool?
 
     public init(
         accounts: [AccountConfig],
         refreshIntervalSeconds: Int = 180,
         menuBarMode: MenuBarDisplayMode = .compactSummary,
         metricMode: MeterMetricMode = .remaining,
-        weightedPooling: Bool = true
+        weightedPooling: Bool = true,
+        prioritizePoolByReset: Bool? = nil
     ) {
         self.accounts = accounts
         self.refreshIntervalSeconds = refreshIntervalSeconds
         self.menuBarMode = menuBarMode
         self.metricMode = metricMode
         self.weightedPooling = weightedPooling
+        self.prioritizePoolByReset = prioritizePoolByReset
     }
 
     public static var configDirectoryURL: URL {
