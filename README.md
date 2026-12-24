@@ -15,6 +15,8 @@ A lightweight, native macOS menu bar app that monitors and **combines** AI usage
 
 ## Features
 - **Simultaneous multi-account polling** — no swapping active profiles
+- **Automatic Claude login renewal** — when an idle profile's login lapses, Headroom briefly runs that profile's own `claude` CLI to renew it (no model call, no quota spent)
+- **Reset-aware Claude pool** (optional) — if you run [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) with several Claude logins, Headroom can send new sessions to the account whose weekly limit resets soonest
 - **Combined headroom rollup** — weighted or equal pooling across accounts (e.g., total remaining capacity across all Claude accounts)
 - **`BEST` account highlight** — immediately flags which account has the most effective headroom right now
 - **Portable config** at `~/.config/headroom/config.json`

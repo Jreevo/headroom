@@ -7,9 +7,14 @@ public final class UsageStore: ObservableObject {
     @Published public private(set) var snapshotsById: [String: AccountSnapshot] = [:]
     @Published public private(set) var isRefreshing: Bool = false
     @Published public private(set) var lastUpdated: Date?
+    /// Current pool order, or why it couldn't be set. Nil while the setting is off.
+    @Published private(set) var poolStatus: String?
 
     private var timerTask: Task<Void, Never>?
     private var rateLimitBackoffUntil: [String: Date] = [:]
+    private let poolPrioritizer = PoolPrioritizer()
+    private var poolHeld: Set<String> = []
+    private var nextPoolCheck: Date = .distantPast
 
     public init(config: AppConfig = AppConfig.loadOrDiscover()) {
         self.config = config
@@ -83,6 +88,44 @@ public final class UsageStore: ObservableObject {
         }
 
         lastUpdated = Date()
+        updatePoolPriorityIfDue()
+    }
+
+    public func setPoolPrioritization(_ enabled: Bool) {
+        updateConfig { $0.prioritizePoolByReset = enabled }
+        poolHeld = []
+        nextPoolCheck = .distantPast
+        if enabled {
+            poolStatus = nil
+            updatePoolPriorityIfDue()
+        } else {
+            do {
+                try poolPrioritizer.clear()
+                poolStatus = nil
+            } catch {
+                poolStatus = "Couldn't reset the pool order: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Runs on usage data already fetched: every 15 minutes, and on the first refresh after a weekly reset.
+    private func updatePoolPriorityIfDue(now: Date = Date()) {
+        guard config.prioritizePoolByReset == true, now >= nextPoolCheck else { return }
+        let snapshots = enabledAccounts.compactMap { snapshotsById[$0.id] }
+        guard let plan = PoolPrioritizer.plan(
+            logins: poolPrioritizer.logins(), snapshots: snapshots, held: poolHeld, now: now
+        ) else {
+            poolStatus = "Waiting for usage data"
+            return
+        }
+        poolHeld = plan.held
+        nextPoolCheck = min(now.addingTimeInterval(PoolPrioritizer.checkInterval), plan.nextReset ?? .distantFuture)
+        do {
+            try poolPrioritizer.apply(plan)
+            poolStatus = plan.summary
+        } catch {
+            poolStatus = "Couldn't update the pool: \(error.localizedDescription)"
+        }
     }
 
     public func updateConfig(_ mutate: (inout AppConfig) -> Void, triggerRefresh: Bool = false) {

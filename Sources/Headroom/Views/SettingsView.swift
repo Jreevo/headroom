@@ -13,6 +13,8 @@ struct SettingsView: View {
     @State private var newBalanceAnchor: String = ""
     @State private var showAddForm: Bool = false
 
+    @State private var hasClaudePool = false
+
     private let refreshChoices = [60, 120, 180, 300, 600]
     private let weightChoices: [Double] = [1, 5, 20]
 
@@ -117,6 +119,33 @@ struct SettingsView: View {
                     }
                     .padding(10)
                     .background(Color(nsColor: .controlBackgroundColor).opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+
+                    if hasClaudePool {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("CLAUDE POOL")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.secondary)
+
+                            Toggle(isOn: Binding(
+                                get: { store.config.prioritizePoolByReset == true },
+                                set: { store.setPoolPrioritization($0) }
+                            )) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("Use the account that resets soonest")
+                                        .font(.system(size: 12))
+                                    Text(store.poolStatus ?? "New threads only; active threads stay put")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(Color(nsColor: .controlBackgroundColor).opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+                    }
 
                     // Accounts Section
                     VStack(alignment: .leading, spacing: 8) {
@@ -224,6 +253,7 @@ struct SettingsView: View {
                 .padding(12)
             }
         }
+        .onAppear { hasClaudePool = PoolPrioritizer().logins().count > 1 }
     }
 
     private func anchorBinding(_ index: Int) -> Binding<String> {
