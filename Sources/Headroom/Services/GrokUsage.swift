@@ -141,7 +141,8 @@ enum GrokUsage {
             "HOME": home.path, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
             "GROK_HOME": profile.path,
             "GROK_AUTH_PATH": KeychainHelper.expandTilde(source),
-            "GROK_TELEMETRY": "false", "GROK_FEEDBACK_ENABLED": "false"
+            "GROK_TELEMETRY_ENABLED": "false", "GROK_FEEDBACK_ENABLED": "false",
+            "GROK_TELEMETRY_TRACE_UPLOAD": "false", "GROK_EXTERNAL_OTEL": "0"
         ]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
