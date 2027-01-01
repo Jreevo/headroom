@@ -147,13 +147,14 @@ public enum AccountDiscovery {
             }
         }
 
-        // 3. Prefer the Grok Build subscription for a newly discovered default account.
+        // 3. Discover Grok Build and legacy Cursor accounts independently.
         let cursorStateDB = (home as NSString).appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
         let hasCursorCLI = KeychainHelper.genericPasswordExists(service: "cursor-access-token")
         let hasCursorIDE = fm.fileExists(atPath: cursorStateDB)
         if GrokUsage.currentLogin() != nil {
             result.append(GrokUsage.defaultAccount)
-        } else if hasCursorCLI || hasCursorIDE {
+        }
+        if hasCursorCLI || hasCursorIDE {
             result.append(AccountConfig(
                 id: "cursor:default",
                 provider: .cursor,

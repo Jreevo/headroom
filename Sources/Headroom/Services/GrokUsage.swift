@@ -114,7 +114,7 @@ enum GrokUsage {
         }
     }
 
-    static func cli(home: URL, executable: (String) -> Bool) -> URL? {
+    static func candidates(home: URL, executable: (String) -> Bool) -> [URL] {
         let candidates = [
             home.appendingPathComponent(".t3/tools/grok-subscription/grok"),
             home.appendingPathComponent(".local/bin/grok"),
@@ -122,14 +122,23 @@ enum GrokUsage {
             URL(fileURLWithPath: "/opt/homebrew/bin/grok"),
             URL(fileURLWithPath: "/usr/local/bin/grok")
         ]
-        return candidates.first { executable($0.path) }
+        var seen = Set<URL>()
+        return candidates.filter { executable($0.path) && seen.insert($0.resolvingSymlinksInPath()).inserted }
     }
 
     // Let the signed-in CLI handle its own expired login. Listing models
     // sends no prompt and leaves the user's active agent sessions alone.
     private static func renewLogin(source: String) async {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        guard let binary = cli(home: home, executable: FileManager.default.isExecutableFile(atPath:)) else { return }
+        let binaries = candidates(home: home, executable: FileManager.default.isExecutableFile(atPath:))
+        for binary in binaries {
+            guard !Task.isCancelled else { return }
+            await listModels(binary: binary, home: home, source: source)
+            guard let login = currentLogin(at: source), let expiry = date(login.expiresAt), expiry <= Date() else { return }
+        }
+    }
+
+    private static func listModels(binary: URL, home: URL, source: String) async {
         let directory = home.appendingPathComponent(".t3/tools/grok-subscription")
         let profile = binary.path == directory.appendingPathComponent("grok").path
             ? directory.appendingPathComponent("profile") : home.appendingPathComponent(".grok")

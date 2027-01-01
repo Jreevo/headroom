@@ -101,9 +101,24 @@ final class GrokUsageTests: XCTestCase {
     func testStandaloneCLIRenewalDiscovery() {
         let home = URL(fileURLWithPath: "/Users/test")
         for path in ["/Users/test/.local/bin/grok", "/Users/test/.grok/bin/grok", "/opt/homebrew/bin/grok", "/usr/local/bin/grok"] {
-            XCTAssertEqual(GrokUsage.cli(home: home) { $0 == path }?.path, path)
+            XCTAssertEqual(GrokUsage.candidates(home: home) { $0 == path }.first?.path, path)
         }
-        XCTAssertNil(GrokUsage.cli(home: home) { _ in false })
-        XCTAssertEqual(GrokUsage.cli(home: home) { _ in true }?.path, "/Users/test/.t3/tools/grok-subscription/grok")
+        XCTAssertTrue(GrokUsage.candidates(home: home) { _ in false }.isEmpty)
+        let candidates = GrokUsage.candidates(home: home) { _ in true }
+        XCTAssertEqual(candidates.first?.path, "/Users/test/.t3/tools/grok-subscription/grok")
+        XCTAssertEqual(candidates.dropFirst().first?.path, "/Users/test/.local/bin/grok")
+    }
+
+    func testDifferentPeriodsKeepTheirOwnResetDates() {
+        let weekly = AccountSnapshot(account: account, status: .ok,
+            primaryWindow: QuotaWindow(id: "cycle", label: "Weekly", usedPercent: 70))
+        let monthly = AccountSnapshot(account: AccountConfig(id: "work", provider: .grok, label: "Work"), status: .ok,
+            primaryWindow: QuotaWindow(id: "cycle", label: "Month", usedPercent: 40, resetsAt: .distantFuture))
+        for items in [[weekly, monthly], [monthly, weekly]] {
+            let summary = UsageAggregator.summarize(snapshots: items, weightedPooling: true).first
+            XCTAssertEqual(summary?.primaryWindowLabel, "Mixed")
+            XCTAssertNil(summary?.soonestPrimaryReset)
+            XCTAssertEqual(summary?.combinedPrimaryRemaining, 45)
+        }
     }
 }

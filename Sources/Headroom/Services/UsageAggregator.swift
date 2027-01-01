@@ -102,6 +102,12 @@ public enum UsageAggregator {
             return lhs.account.label.localizedCaseInsensitiveCompare(rhs.account.label) == .orderedAscending
         }
 
+        // A shared reset date is misleading across weekly and monthly plans.
+        if provider == .grok, Set(snapshots.compactMap { $0.primaryWindow?.label }).count > 1 {
+            primaryLabel = "Mixed"
+            soonestPrimaryReset = nil
+        }
+
         var summary = ProviderGroupSummary(
             provider: provider,
             snapshots: sorted,
