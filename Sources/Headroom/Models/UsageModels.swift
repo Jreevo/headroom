@@ -14,7 +14,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         switch self {
         case .claude: return "Claude"
         case .codex: return "Codex"
-        case .cursor: return "Cursor"
+        case .cursor: return "Grok Build"
         case .antigravity: return "Antigravity"
         case .deepseek: return "DeepSeek"
         }
@@ -24,7 +24,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         switch self {
         case .claude: return "CL"
         case .codex: return "CX"
-        case .cursor: return "CR"
+        case .cursor: return "GB"
         case .antigravity: return "AG"
         case .deepseek: return "DS"
         }
@@ -60,7 +60,7 @@ public struct AccountConfig: Codable, Identifiable, Equatable, Sendable {
     public var id: String
     public var provider: ProviderKind
     public var label: String
-    /// Directory path for Claude (`CLAUDE_CONFIG_DIR`) or Codex (`CODEX_HOME`), or optional credential file path for Cursor / Antigravity.
+    /// Directory path for Claude (`CLAUDE_CONFIG_DIR`) or Codex (`CODEX_HOME`), or optional credential file path for Grok Build / Antigravity.
     public var configPath: String?
     /// Relative capacity weight used when combining multiple accounts (e.g. 1 = Pro, 5 = Max 5x, 20 = Max 20x).
     public var weight: Double

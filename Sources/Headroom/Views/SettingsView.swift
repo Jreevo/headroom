@@ -257,7 +257,7 @@ struct SettingsView: View {
                     switch next {
                     case .claude: newPath = "~/.claude-"
                     case .codex: newPath = "~/.codex-"
-                    case .cursor: newPath = "keychain:cursor-access-token"
+                    case .cursor: newPath = GrokUsage.currentLogin() != nil ? GrokUsage.path : "keychain:cursor-access-token"
                     case .antigravity: newPath = "~/.gemini/antigravity/oauth_creds.json"
                     case .deepseek: newPath = "t3:deepseek"
                     }
