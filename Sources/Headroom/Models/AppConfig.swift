@@ -147,10 +147,13 @@ public enum AccountDiscovery {
             }
         }
 
-        // 3. Discover Cursor (Keychain cursor-access-token or Cursor IDE state.vscdb)
+        // 3. Discover Grok Build and legacy Cursor accounts independently.
         let cursorStateDB = (home as NSString).appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
         let hasCursorCLI = KeychainHelper.genericPasswordExists(service: "cursor-access-token")
         let hasCursorIDE = fm.fileExists(atPath: cursorStateDB)
+        if GrokUsage.currentLogin() != nil {
+            result.append(GrokUsage.defaultAccount)
+        }
         if hasCursorCLI || hasCursorIDE {
             result.append(AccountConfig(
                 id: "cursor:default",
@@ -191,11 +194,19 @@ public enum AccountDiscovery {
     }
 
     public static func mergeDiscovered(into existing: [AccountConfig]) -> [AccountConfig] {
-        let discovered = discoverLocalAccounts()
+        merge(discoverLocalAccounts(), into: existing)
+    }
+
+    static func merge(_ discovered: [AccountConfig], into existing: [AccountConfig]) -> [AccountConfig] {
         var merged = existing
         let existingIds = Set(existing.map(\.id))
         let existingPaths = Set(existing.compactMap { $0.configPath.map(KeychainHelper.expandTilde) })
-        for acct in discovered {
+        for var acct in discovered {
+            // The first Grok build reused cursor:default. Preserve that saved
+            // row and give a separately discovered legacy login its own ID.
+            if acct.provider == .cursor, existing.contains(where: { $0.id == acct.id && $0.usageProvider == .grok }) {
+                acct.id = "cursor:legacy"
+            }
             let expanded = acct.configPath.map(KeychainHelper.expandTilde)
             if !existingIds.contains(acct.id) && (expanded == nil || !existingPaths.contains(expanded!)) {
                 merged.append(acct)

@@ -6,7 +6,7 @@ public enum UsageAggregator {
         weightedPooling: Bool
     ) -> [ProviderGroupSummary] {
         ProviderKind.allCases.compactMap { provider in
-            let group = snapshots.filter { $0.account.provider == provider && $0.account.enabled }
+            let group = snapshots.filter { $0.account.usageProvider == provider && $0.account.enabled }
             guard !group.isEmpty else { return nil }
             return summarizeGroup(provider: provider, snapshots: group, weightedPooling: weightedPooling)
         }
@@ -100,6 +100,12 @@ public enum UsageAggregator {
             let rEff = rhs.effectiveRemainingPercent ?? -1
             if abs(lEff - rEff) > 0.01 { return lEff > rEff }
             return lhs.account.label.localizedCaseInsensitiveCompare(rhs.account.label) == .orderedAscending
+        }
+
+        // A shared reset date is misleading across weekly and monthly plans.
+        if provider == .grok, Set(snapshots.compactMap { $0.primaryWindow?.label }).count > 1 {
+            primaryLabel = "Mixed"
+            soonestPrimaryReset = nil
         }
 
         var summary = ProviderGroupSummary(

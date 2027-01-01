@@ -4,6 +4,7 @@ import SwiftUI
 public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case claude
     case codex
+    case grok
     case cursor
     case antigravity
     case deepseek
@@ -14,7 +15,8 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         switch self {
         case .claude: return "Claude"
         case .codex: return "Codex"
-        case .cursor: return "Cursor"
+        case .grok: return "Grok Build"
+        case .cursor: return "Cursor (legacy)"
         case .antigravity: return "Antigravity"
         case .deepseek: return "DeepSeek"
         }
@@ -24,6 +26,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         switch self {
         case .claude: return "CL"
         case .codex: return "CX"
+        case .grok: return "GB"
         case .cursor: return "CR"
         case .antigravity: return "AG"
         case .deepseek: return "DS"
@@ -34,7 +37,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         switch self {
         case .claude: return "sparkles"
         case .codex: return "terminal"
-        case .cursor: return "cursorarrow.rays"
+        case .grok, .cursor: return "cursorarrow.rays"
         case .antigravity: return "atom"
         case .deepseek: return "fish"
         }
@@ -44,7 +47,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Identifiable, Sendable 
         switch self {
         case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)
         case .codex: return Color(red: 0.16, green: 0.68, blue: 0.56)
-        case .cursor: return Color(red: 0.38, green: 0.52, blue: 0.96)
+        case .grok, .cursor: return Color(red: 0.38, green: 0.52, blue: 0.96)
         case .antigravity: return Color(red: 0.60, green: 0.44, blue: 0.92)
         case .deepseek: return Color(red: 0.30, green: 0.42, blue: 0.996)
         }
@@ -60,7 +63,17 @@ public struct AccountConfig: Codable, Identifiable, Equatable, Sendable {
     public var id: String
     public var provider: ProviderKind
     public var label: String
-    /// Directory path for Claude (`CLAUDE_CONFIG_DIR`) or Codex (`CODEX_HOME`), or optional credential file path for Cursor / Antigravity.
+    /// Early Grok builds saved the explicit Grok login under the old provider ID.
+    /// Preserve that file on disk while routing and displaying it as Grok.
+    public var usageProvider: ProviderKind {
+        if provider == .cursor, let configPath,
+           KeychainHelper.expandTilde(configPath) == KeychainHelper.expandTilde(GrokUsage.path) {
+            return .grok
+        }
+        return provider
+    }
+
+    /// Directory path for Claude (`CLAUDE_CONFIG_DIR`) or Codex (`CODEX_HOME`), or optional credential file path for Grok Build / Antigravity.
     public var configPath: String?
     /// Relative capacity weight used when combining multiple accounts (e.g. 1 = Pro, 5 = Max 5x, 20 = Max 20x).
     public var weight: Double

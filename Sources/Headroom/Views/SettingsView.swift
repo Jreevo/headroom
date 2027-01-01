@@ -152,9 +152,9 @@ struct SettingsView: View {
 
                                 VStack(alignment: .leading, spacing: 1) {
                                     HStack(spacing: 5) {
-                                        Text(acct.provider.displayName)
+                                        Text(acct.usageProvider.displayName)
                                             .font(.system(size: 9.5, weight: .semibold))
-                                            .foregroundStyle(acct.provider.accentColor)
+                                            .foregroundStyle(acct.usageProvider.accentColor)
                                         Text(acct.label)
                                             .font(.system(size: 12, weight: .medium))
                                     }
@@ -257,6 +257,7 @@ struct SettingsView: View {
                     switch next {
                     case .claude: newPath = "~/.claude-"
                     case .codex: newPath = "~/.codex-"
+                    case .grok: newPath = GrokUsage.path
                     case .cursor: newPath = "keychain:cursor-access-token"
                     case .antigravity: newPath = "~/.gemini/antigravity/oauth_creds.json"
                     case .deepseek: newPath = "t3:deepseek"

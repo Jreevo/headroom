@@ -54,7 +54,7 @@ struct MenuBarLabelView: View {
             if pairs.isEmpty {
                 return store.isRefreshing ? [("HR", "…")] : []
             }
-            return Array(pairs.prefix(5))
+            return pairs
         }
     }
 
