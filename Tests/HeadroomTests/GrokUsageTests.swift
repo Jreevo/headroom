@@ -27,7 +27,7 @@ final class GrokUsageTests: XCTestCase {
         let data = Data(#"{"config":{"creditUsagePercent":0,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_MONTHLY"},"billingPeriodEnd":"2030-01-01T00:00:00Z"}}"#.utf8)
         let snapshot = GrokUsage.snapshot(account: account, data: data, status: 200)
         XCTAssertEqual(snapshot.primaryWindow?.remainingPercent, 100)
-        XCTAssertEqual(snapshot.primaryWindow?.label, "Monthly")
+        XCTAssertEqual(snapshot.primaryWindow?.label, "Month")
         XCTAssertNotNil(snapshot.primaryWindow?.resetsAt)
     }
 

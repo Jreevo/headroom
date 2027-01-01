@@ -69,7 +69,7 @@ enum GrokUsage {
         }
         let label = switch usage.currentPeriod?.type {
         case "USAGE_PERIOD_TYPE_WEEKLY": "Weekly"
-        case "USAGE_PERIOD_TYPE_MONTHLY": "Monthly"
+        case "USAGE_PERIOD_TYPE_MONTHLY": "Month"
         default: "Cycle"
         }
         let window = QuotaWindow(
