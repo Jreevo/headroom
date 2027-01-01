@@ -122,8 +122,12 @@ enum GrokUsage {
             URL(fileURLWithPath: "/opt/homebrew/bin/grok"),
             URL(fileURLWithPath: "/usr/local/bin/grok")
         ]
+        // T3 uses a separate profile even if its executable is a symlink
+        // to the standalone installation. Deduplicate only standalone paths.
         var seen = Set<URL>()
-        return candidates.filter { executable($0.path) && seen.insert($0.resolvingSymlinksInPath()).inserted }
+        return candidates.filter { binary in
+            executable(binary.path) && (binary == candidates.first || seen.insert(binary.resolvingSymlinksInPath()).inserted)
+        }
     }
 
     // Let the signed-in CLI handle its own expired login. Listing models

@@ -121,4 +121,14 @@ final class GrokUsageTests: XCTestCase {
             XCTAssertEqual(summary?.combinedPrimaryRemaining, 45)
         }
     }
+
+    func testRescanCanRestoreCursorBesideAnEarlyGrokConfiguration() {
+        let legacy = AccountConfig(id: "cursor:default", provider: .cursor, label: "Cursor", configPath: "keychain:cursor-access-token")
+        let discovered = [GrokUsage.defaultAccount, legacy]
+        let merged = AccountDiscovery.merge(discovered, into: [account])
+        XCTAssertEqual(merged.map(\.usageProvider), [.grok, .cursor])
+        XCTAssertEqual(Set(merged.map(\.id)).count, 2)
+        XCTAssertEqual(merged.first, account)
+        XCTAssertEqual(AccountDiscovery.merge(discovered, into: merged), merged)
+    }
 }

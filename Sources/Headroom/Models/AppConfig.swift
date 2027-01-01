@@ -201,7 +201,12 @@ public enum AccountDiscovery {
         var merged = existing
         let existingIds = Set(existing.map(\.id))
         let existingPaths = Set(existing.compactMap { $0.configPath.map(KeychainHelper.expandTilde) })
-        for acct in discovered {
+        for var acct in discovered {
+            // The first Grok build reused cursor:default. Preserve that saved
+            // row and give a separately discovered legacy login its own ID.
+            if acct.provider == .cursor, existing.contains(where: { $0.id == acct.id && $0.usageProvider == .grok }) {
+                acct.id = "cursor:legacy"
+            }
             let expanded = acct.configPath.map(KeychainHelper.expandTilde)
             if !existingIds.contains(acct.id) && (expanded == nil || !existingPaths.contains(expanded!)) {
                 merged.append(acct)
