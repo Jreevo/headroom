@@ -151,13 +151,14 @@ public enum AccountDiscovery {
         let cursorStateDB = (home as NSString).appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
         let hasCursorCLI = KeychainHelper.genericPasswordExists(service: "cursor-access-token")
         let hasCursorIDE = fm.fileExists(atPath: cursorStateDB)
-        let hasGrok = GrokUsage.currentLogin() != nil
-        if hasGrok || hasCursorCLI || hasCursorIDE {
+        if GrokUsage.currentLogin() != nil {
+            result.append(GrokUsage.defaultAccount)
+        } else if hasCursorCLI || hasCursorIDE {
             result.append(AccountConfig(
                 id: "cursor:default",
                 provider: .cursor,
-                label: "Grok Build",
-                configPath: hasGrok ? GrokUsage.path : (hasCursorCLI ? "keychain:cursor-access-token" : "~/Library/Application Support/Cursor/User/globalStorage/state.vscdb"),
+                label: "Cursor",
+                configPath: hasCursorCLI ? "keychain:cursor-access-token" : "~/Library/Application Support/Cursor/User/globalStorage/state.vscdb",
                 weight: 1.0,
                 enabled: true,
                 subtitle: nil
@@ -192,7 +193,10 @@ public enum AccountDiscovery {
     }
 
     public static func mergeDiscovered(into existing: [AccountConfig]) -> [AccountConfig] {
-        let discovered = discoverLocalAccounts()
+        merge(discoverLocalAccounts(), into: existing)
+    }
+
+    static func merge(_ discovered: [AccountConfig], into existing: [AccountConfig]) -> [AccountConfig] {
         var merged = existing
         let existingIds = Set(existing.map(\.id))
         let existingPaths = Set(existing.compactMap { $0.configPath.map(KeychainHelper.expandTilde) })

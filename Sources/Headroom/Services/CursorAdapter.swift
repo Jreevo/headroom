@@ -39,9 +39,6 @@ public enum CursorAdapter {
     }
 
     public static func fetch(account: AccountConfig) async -> AccountSnapshot {
-        if account.configPath.map(KeychainHelper.expandTilde) == KeychainHelper.expandTilde(GrokUsage.path) {
-            return await GrokUsage.fetch(account: account)
-        }
         let auth = loadCursorAuth(configPath: account.configPath)
         guard let token = auth.accessToken, !token.isEmpty else {
             return AccountSnapshot(

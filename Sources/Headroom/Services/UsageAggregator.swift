@@ -6,7 +6,7 @@ public enum UsageAggregator {
         weightedPooling: Bool
     ) -> [ProviderGroupSummary] {
         ProviderKind.allCases.compactMap { provider in
-            let group = snapshots.filter { $0.account.provider == provider && $0.account.enabled }
+            let group = snapshots.filter { $0.account.usageProvider == provider && $0.account.enabled }
             guard !group.isEmpty else { return nil }
             return summarizeGroup(provider: provider, snapshots: group, weightedPooling: weightedPooling)
         }

@@ -9,7 +9,8 @@ A lightweight, native macOS menu bar app that monitors and **combines** AI usage
 ## Supported Providers
 - **Claude** (multi-account via `CLAUDE_CONFIG_DIR` profiles like `~/.claude-work` and `~/.claude-personal`, polling each profile's macOS Keychain entry concurrently)
 - **Codex** (single or multi-account via `CODEX_HOME` and `codex app-server` JSON-RPC)
-- **Grok Build** (shared subscription usage and reset from the Grok CLI login at ~/.grok/auth.json. Existing accounts retain their configured source, including the legacy `cursor-access-token` Keychain entry or Cursor IDE `state.vscdb`)
+- **Grok Build** shows shared subscription usage and the reset time from the Grok CLI login at `~/.grok/auth.json`. Rescan after signing in to add Grok alongside an existing Cursor account. Headroom asks the installed Grok CLI to renew expired sign-ins.
+- **Cursor (legacy)** keeps existing accounts separate from Grok Build (`cursor-access-token` Keychain entry or Cursor IDE `state.vscdb`)
 - **Antigravity** (standalone OAuth `oauth_creds.json` -> Google Code Assist quota API)
 - **DeepSeek** (prepaid credit balance via `api.deepseek.com/user/balance`; reads the API key T3 Code already stores, or one pasted in Settings)
 

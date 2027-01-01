@@ -28,7 +28,7 @@ final class GrokUsageTests: XCTestCase {
         let snapshot = GrokUsage.snapshot(account: account, data: data, status: 200)
         XCTAssertEqual(snapshot.primaryWindow?.remainingPercent, 100)
         XCTAssertEqual(snapshot.primaryWindow?.label, "Month")
-        XCTAssertNotNil(snapshot.primaryWindow?.resetsAt)
+        XCTAssertNil(snapshot.primaryWindow?.resetsAt)
     }
 
     func testIncompleteOrInvalidUsageNeverLooksFull() {
@@ -65,5 +65,45 @@ final class GrokUsageTests: XCTestCase {
         XCTAssertEqual(old.weight, 2)
         XCTAssertFalse(old.enabled)
         XCTAssertEqual(old.configPath, "keychain:cursor-access-token")
+    }
+
+    func testWeeklyResetNeverUsesBillingDate() {
+        let data = Data(#"{"config":{"creditUsagePercent":30,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"bad"},"billingPeriodEnd":"2030-01-01T00:00:00Z"}}"#.utf8)
+        let meter = GrokUsage.snapshot(account: account, data: data, status: 200).primaryWindow
+        XCTAssertEqual(meter?.remainingPercent, 70)
+        XCTAssertNil(meter?.resetsAt)
+    }
+
+    func testRescanKeepsLegacyAndGrokSeparateAndDeduplicatesOldGrokRow() {
+        let legacy = AccountConfig(id: "cursor:default", provider: .cursor, label: "Work", configPath: "keychain:cursor-access-token")
+        let discovered = [GrokUsage.defaultAccount]
+        let both = AccountDiscovery.merge(discovered, into: [legacy])
+        XCTAssertEqual(both, [legacy, GrokUsage.defaultAccount])
+        XCTAssertEqual(AccountDiscovery.merge(discovered, into: [account]), [account])
+        XCTAssertEqual(account.usageProvider, .grok)
+        let snapshots = both.map {
+            AccountSnapshot(account: $0, status: .ok, primaryWindow: QuotaWindow(
+                id: "cycle", label: "Cycle", usedPercent: $0.usageProvider == .grok ? 10 : 80))
+        }
+        let groups = UsageAggregator.summarize(snapshots: snapshots, weightedPooling: true)
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertEqual(groups.first { $0.provider == .grok }?.combinedEffectiveRemaining, 90)
+        XCTAssertEqual(groups.first { $0.provider == .cursor }?.combinedEffectiveRemaining, 20)
+    }
+
+    @MainActor func testCustomGrokPathDoesNotFallBackToCursor() async {
+        let missing = AccountConfig(id: "custom", provider: .grok, label: "Work", configPath: "/nonexistent/grok/auth.json")
+        let result = await UsageStore.fetchSnapshot(for: missing)
+        XCTAssertEqual(result.status, .needsAuth(GrokUsage.signIn))
+        XCTAssertNil(result.primaryWindow)
+    }
+
+    func testStandaloneCLIRenewalDiscovery() {
+        let home = URL(fileURLWithPath: "/Users/test")
+        for path in ["/Users/test/.local/bin/grok", "/Users/test/.grok/bin/grok", "/opt/homebrew/bin/grok", "/usr/local/bin/grok"] {
+            XCTAssertEqual(GrokUsage.cli(home: home) { $0 == path }?.path, path)
+        }
+        XCTAssertNil(GrokUsage.cli(home: home) { _ in false })
+        XCTAssertEqual(GrokUsage.cli(home: home) { _ in true }?.path, "/Users/test/.t3/tools/grok-subscription/grok")
     }
 }

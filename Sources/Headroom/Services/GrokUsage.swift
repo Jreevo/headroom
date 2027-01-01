@@ -1,9 +1,9 @@
 import Foundation
 
-/// Grok Build shares its allowance with the other Grok apps. Keep the old
-/// provider ID so saved accounts, weights and menu preferences still work.
+/// Grok Build shares its allowance with the other Grok apps.
 enum GrokUsage {
     static let path = "~/.grok/auth.json"
+    static let defaultAccount = AccountConfig(id: "grok:default", provider: .grok, label: "Grok Build", configPath: path)
     static let signIn = "Sign in to Grok Build with “grok login”."
 
     struct Login {
@@ -25,8 +25,8 @@ enum GrokUsage {
         return matches.count == 1 ? matches.first : nil
     }
 
-    static func currentLogin() -> Login? {
-        let url = URL(fileURLWithPath: KeychainHelper.expandTilde(path))
+    static func currentLogin(at source: String = path) -> Login? {
+        let url = URL(fileURLWithPath: KeychainHelper.expandTilde(source))
         guard let data = try? Data(contentsOf: url) else { return nil }
         return login(from: data)
     }
@@ -74,16 +74,17 @@ enum GrokUsage {
         }
         let window = QuotaWindow(
             id: "cycle", label: label, usedPercent: usage.creditUsagePercent,
-            resetsAt: date(usage.currentPeriod?.end) ?? date(usage.billingPeriodEnd)
+            resetsAt: usage.currentPeriod == nil ? date(usage.billingPeriodEnd) : date(usage.currentPeriod?.end)
         )
         return AccountSnapshot(account: account, status: .ok, email: email, primaryWindow: window, fetchedAt: Date())
     }
 
     static func fetch(account: AccountConfig) async -> AccountSnapshot {
-        guard var login = currentLogin() else { return AccountSnapshot(account: account, status: .needsAuth(signIn)) }
+        let source = account.configPath ?? path
+        guard var login = currentLogin(at: source) else { return AccountSnapshot(account: account, status: .needsAuth(signIn)) }
         if let expiry = date(login.expiresAt), expiry <= Date() {
-            await renewLogin()
-            guard let fresh = currentLogin(), (date(fresh.expiresAt) ?? .distantPast) > Date() else {
+            await renewLogin(source: source)
+            guard let fresh = currentLogin(at: source), (date(fresh.expiresAt) ?? .distantPast) > Date() else {
                 return AccountSnapshot(account: account, status: .needsAuth(signIn))
             }
             login = fresh
@@ -113,19 +114,34 @@ enum GrokUsage {
         }
     }
 
+    static func cli(home: URL, executable: (String) -> Bool) -> URL? {
+        let candidates = [
+            home.appendingPathComponent(".t3/tools/grok-subscription/grok"),
+            home.appendingPathComponent(".local/bin/grok"),
+            home.appendingPathComponent(".grok/bin/grok"),
+            URL(fileURLWithPath: "/opt/homebrew/bin/grok"),
+            URL(fileURLWithPath: "/usr/local/bin/grok")
+        ]
+        return candidates.first { executable($0.path) }
+    }
+
     // Let the signed-in CLI handle its own expired login. Listing models
     // sends no prompt and leaves the user's active agent sessions alone.
-    private static func renewLogin() async {
+    private static func renewLogin(source: String) async {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        guard let binary = cli(home: home, executable: FileManager.default.isExecutableFile(atPath:)) else { return }
         let directory = home.appendingPathComponent(".t3/tools/grok-subscription")
+        let profile = binary.path == directory.appendingPathComponent("grok").path
+            ? directory.appendingPathComponent("profile") : home.appendingPathComponent(".grok")
         let process = Process()
-        process.executableURL = directory.appendingPathComponent("grok")
+        process.executableURL = binary
         process.arguments = ["models"]
-        process.currentDirectoryURL = directory
+        process.currentDirectoryURL = home
         process.environment = [
             "HOME": home.path, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-            "GROK_HOME": directory.appendingPathComponent("profile").path,
-            "GROK_AUTH_PATH": KeychainHelper.expandTilde(path)
+            "GROK_HOME": profile.path,
+            "GROK_AUTH_PATH": KeychainHelper.expandTilde(source),
+            "GROK_TELEMETRY": "false", "GROK_FEEDBACK_ENABLED": "false"
         ]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

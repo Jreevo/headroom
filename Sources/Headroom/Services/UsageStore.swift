@@ -116,7 +116,9 @@ public final class UsageStore: ObservableObject {
     }
 
     nonisolated public static func fetchSnapshot(for account: AccountConfig) async -> AccountSnapshot {
-        switch account.provider {
+        switch account.usageProvider {
+        case .grok:
+            return await GrokUsage.fetch(account: account)
         case .claude:
             return await ClaudeAdapter.fetch(account: account)
         case .codex:
